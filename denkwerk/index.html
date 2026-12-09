@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denkwerk – Kognitionstraining</title>
+<meta name="claude:search" content="Eine Web-App zum Training des Denkens: Tests für Zahlenspanne, Corsi-Block, Wortliste und Reaktionszeit, die das Ergebnis grob mit Gleichaltrigen vergleichen (Perzentil auf einer Glockenkurve). Dazu adaptives Training mit Dual N-Back, Zahlenfolgen, relationalem Schließen und Rechenketten sowie ein Tagesplan mit Serien-Zähler. Heller Steinton, schwarze Schrift, ziegelrote Akzente. Ähnlich einer Brain-Training-App oder einem neuropsychologischen Testbogen.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlich, präzise, wie ein guter Testbogen – ermutigend, nie marktschreierisch
+   IDEA: neuropsychologischer Befundbogen + Trainingsheft
+   PICTURE: große Glockenkurve, auf der dein Platz unter Gleichaltrigen markiert ist
+   COLOUR and TYPE: Stein, Schwarz, Ziegelrot, weiße Tafeln; Schibsted Grotesk
+   LAYOUT: Kurve + Profil oben, darunter Einordnungstabelle, Tests, Training, Plan */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pan:light-dark(#fff,#221f1c);--ink:light-dark(#141414,#eeeae4);--mute:light-dark(#5b5650,#a59f97);--line:light-dark(#d3cec6,#3b3732);--acc:light-dark(#c8371e,#e5583c);--ok:light-dark(#1f7a4a,#4cc287);--soft:light-dark(#f4f1ec,#2b2824)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:6px}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:10px 18px;border-radius:4px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.o{background:transparent;color:var(--ink)}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute)}.sub{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.hero{padding:22px 22px 10px}
+.hero h1{font-size:clamp(34px,4.6vw,50px);font-weight:800}
+.big{font-size:clamp(44px,7vw,72px);font-weight:800;line-height:1;color:var(--acc)}
+.score{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;margin:14px 0 4px}
+.prof{padding:22px;display:grid;gap:14px;align-content:start}
+.prof label{display:grid;gap:4px;font-size:14px;font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--ink);width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{font-size:13px;color:var(--mute);border-left:3px solid var(--acc);padding-left:10px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band"><div class="wrap top">
+  <section class="pan hero">
+    <h1>Denkwerk</h1>
+    <p class="mute" style="margin:6px 0 0">Messen, einordnen, gezielt trainieren: Gedächtnis, Logik, Mustererkennung, Tempo.</p>
+    <div class="score"><div class="big" id="ovP">–</div><div id="ovTxt" style="max-width:34ch">Noch keine Messung. Starte unten mit einem Test – alle fünf dauern zusammen etwa 15 Minuten.</div></div>
+    <div class="fig" id="curve"><svg id="cs" role="img" aria-label="Glockenkurve mit deiner Position"></svg></div>
+  </section>
+  <aside class="pan prof">
+    <h3 style="font-size:20px">Vergleichsgruppe</h3>
+    <div class="two">
+      <label>Alter<input id="pAge" type="number" min="16" max="95" inputmode="numeric"></label>
+      <label>Geschlecht<select id="pSex"><option value="m">männlich</option><option value="w">weiblich</option><option value="x">keine Angabe</option></select></label>
+    </div>
+    <label>Region<select id="pReg"><option value="nord">Norddeutschland</option><option value="west">Westdeutschland</option><option value="sued">Süddeutschland</option><option value="ost">Ostdeutschland</option><option value="dach">Österreich / Schweiz</option><option value="int">andere Region</option></select></label>
+    <label>Bildung<select id="pEdu"><option value="abi">Abitur / Studium</option><option value="all">alle Bildungsgrade</option></select></label>
+    <p class="note">Die Werte sind Schätzungen aus veröffentlichten Normstudien, keine Diagnostik. Für diese Aufgaben gibt es keine belastbaren Normen nach Bundesland. Die Unterschiede zwischen Regionen sind viel kleiner als die zwischen einzelnen Menschen. Deshalb gilt für alle Regionen dieselbe westeuropäische Norm. Alter und Bildung wirken deutlich stärker und werden eingerechnet.</p>
+  </aside>
+</div></header>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:12px;background:var(--soft);border:1px solid var(--line);border-radius:6px;min-width:120px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:6px}
+.bar b{position:absolute;top:-4px;bottom:-4px;left:50%;width:2px;background:var(--ink);opacity:.5}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Einordnung</h2>
+  <p class="mute">Perzentil = wie viele von 100 Menschen deiner Vergleichsgruppe schlechter abschneiden. Die Linie in der Mitte markiert den Durchschnitt (50).</p>
+  <div class="pan" style="padding:6px 14px"><table class="stack"><thead><tr><th>Bereich</th><th>Test</th><th>Letzter Wert</th><th>Norm-Mittel</th><th style="width:30%">Perzentil</th><th>Trend</th></tr></thead><tbody id="ovT"></tbody></table></div>
+</div></section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:16px}
+.card{padding:18px;display:grid;gap:8px;align-content:space-between}
+.card h3{font-size:19px}.tag{font-size:13px;font-weight:700;color:var(--acc)}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Tests mit Einordnung</h2>
+  <p class="mute">Etablierte Aufgaben aus der Neuropsychologie. Am besten ausgeruht und ohne Ablenkung machen, einmal im Monat wiederholen, um deinen Fortschritt zu sehen.</p>
+  <div class="cards" id="testCards"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Training</h2>
+  <p class="mute">Passt sich an: Bist du gut, wird es schwerer, bist du schwach, leichter. 15 Minuten täglich bringen mehr als eine Stunde am Wochenende.</p>
+  <div class="cards" id="trainCards"></div>
+</div></section>
+
+<style>
+.plan{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--acc);margin-top:2px}
+.chk a{color:var(--acc);font-weight:700}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
+.days span{aspect-ratio:1;border-radius:4px;background:var(--soft);border:1px solid var(--line)}
+@media(max-width:820px){.plan{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Tagesplan</h2>
+  <div class="plan" style="margin-top:16px">
+    <div class="pan" style="padding:8px 18px" id="planList"></div>
+    <div class="pan" style="padding:18px">
+      <div class="score" style="margin:0"><div class="big" id="streak">0</div><div>Tage am Stück mit mindestens 3 erledigten Punkten</div></div>
+      <div class="days" id="days" aria-label="Letzte 28 Tage"></div>
+      <p class="sub">Letzte 28 Tage. Je dunkler, desto mehr erledigt.</p>
+      <p class="note">Wöchentlich zusätzlich: ein Problem auf <a href="https://projecteuler.net/archives" style="color:var(--acc)">Project Euler</a> oder einen Beweis aus der Vorlesung selbst führen, ohne nachzusehen. Das trainiert strukturiertes Denken am stärksten.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">
+  <details class="pan" style="padding:14px 18px"><summary style="cursor:pointer;font-weight:700">Woher kommen die Vergleichswerte?</summary>
+  <p class="sub">Die Normwerte sind gerundete Näherungen aus der Fachliteratur: Zahlenspanne aus Normstudien zum WAIS-Untertest Zahlennachsprechen, Corsi-Block aus Kessels et al. (2000/2008), Wortliste aus Metanormen zum Rey Auditory Verbal Learning Test / VLMT (Schmidt 1996), Reaktionszeit aus Bevölkerungsdaten (Der &amp; Deary 2006). Die Browser-Messung rechnet die übliche Geräteverzögerung mit ein. Der Bildungszuschlag beträgt pauschal 0,3 Standardabweichungen. Der Gesamtwert ist der Mittelwert deiner Einzelwerte. Die Aufgaben hängen zusammen, daher ist das eine grobe Schätzung. Für eine echte Diagnostik braucht es einen standardisierten Test bei Fachleuten.</p>
+  <p class="sub">Alles wird nur in diesem Browser gespeichert. <button class="btn o" id="reset" style="min-height:36px;padding:4px 12px;font-size:14px">Alle Daten löschen</button></p></details>
+</div></footer>
+
+<style>
+#ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,transparent);display:grid;place-items:center;padding:12px;z-index:9}
+#ov[hidden]{display:none}
+.box{width:min(680px,100%);max-height:100%;overflow:auto;padding:18px 20px 26px}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#st{min-height:340px;display:grid;align-content:center;justify-items:center;text-align:center;gap:14px}
+.dig{font-size:clamp(72px,16vw,128px);font-weight:800;line-height:1;min-height:1.1em}
+.q{font-size:19px;font-weight:500;max-width:46ch;margin:0}
+#st form{display:flex;gap:10px;width:min(420px,100%)}
+#st textarea{min-height:120px;width:min(480px,100%)}
+.cb{position:relative;width:min(380px,82vw);aspect-ratio:1;background:var(--soft);border-radius:6px;border:1px solid var(--line)}
+.blk{position:absolute;width:15%;height:15%;border:0;border-radius:4px;background:var(--ink);opacity:.82;cursor:pointer;padding:0;min-height:0}
+.blk.on{background:var(--acc);opacity:1}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(300px,72vw)}
+.grid3 div{aspect-ratio:1;border-radius:6px;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;font-size:clamp(30px,7vw,44px);font-weight:800;color:#fff}
+.grid3 div.on{background:var(--acc)}
+.keys{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.keys .btn.hit{background:var(--acc);border-color:var(--acc)}
+.rt{width:100%;min-height:300px;border-radius:6px;display:grid;place-items:center;font-size:28px;font-weight:800;cursor:pointer;user-select:none;touch-action:manipulation}
+.rt.wait{background:var(--acc);color:#fff}.rt.go{background:#1f9d57;color:#fff}
+.prem{text-align:left;font-size:18px;margin:0;padding-left:1.2em;line-height:1.7}
+.fb{font-size:22px;font-weight:800}.fb.y{color:var(--ok)}.fb.n{color:var(--acc)}
+</style>
+<div id="ov" hidden><div class="pan box" role="dialog" aria-modal="true" aria-labelledby="ovt">
+  <div class="bh"><b id="ovt" style="font-size:18px"></b><button class="btn o" id="ovx">Abbrechen</button></div>
+  <div id="st"></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='denkwerk.v1';
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=Object.assign({profile:{age:22,sex:'m',region:'nord',edu:'abi'},tests:{},train:{},plan:{}},S||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>dstr(new Date());
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- Normen ---------- */
+const NORMS={
+  dsf:{m:[6.8,6.6,6.4,6.2,6.0,5.7],sd:1.2,sex:0},
+  dsb:{m:[5.3,5.1,4.9,4.7,4.4,4.1],sd:1.3,sex:0},
+  corsi:{m:[6.2,6.0,5.8,5.6,5.3,5.0],sd:1.1,sex:.2},
+  words:{m:[56,53,51,48,44,39],sd:7.5,sex:-1.5},
+  rt:{m:[275,290,305,320,340,370],sd:45,sex:-8,low:true}};
+const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
+function zOf(k,v){const n=NORMS[k],P=S.profile,a=+P.age||25,b=a<30?0:a<40?1:a<50?2:a<60?3:a<70?4:5;
+  let m=n.m[b]+(P.sex==='m'?1:P.sex==='w'?-1:0)*n.sex;if(P.edu==='abi')m+=(n.low?-1:1)*.3*n.sd;
+  let z=(v-m)/n.sd;if(n.low)z=-z;return{z,m}}
+const pct=z=>Math.round(Math.min(99,Math.max(1,Phi(z)*100)));
+const lab=p=>p<16?'unter dem Durchschnitt':p<35?'unterer Durchschnitt':p<66?'Durchschnitt':p<85?'oberer Durchschnitt':p<95?'deutlich über dem Durchschnitt':'Spitzenbereich';
+
+/* ---------- Ablauf / Overlay ---------- */
+let runId=0,pending=null,keyFn=null;const st=$('#st');
+const alive=id=>id===runId;
+function done(v){if(pending){const p=pending;pending=null;p(v)}}
+function open(t){$('#ovt').textContent=t;$('#ov').hidden=false;document.body.style.overflow='hidden'}
+function close(){runId++;keyFn=null;done(null);$('#ov').hidden=true;document.body.style.overflow='';renderAll()}
+$('#ovx').onclick=close;
+function ask(html,setup){st.innerHTML=html;return new Promise(r=>{pending=r;setup&&setup()})}
+const intro=(txt,btn='Start')=>ask(`<p class="q">${txt}</p><button class="btn" id="go">${btn}</button>`,()=>{const b=$('#go');b.focus();b.onclick=()=>done(true)});
+const askText=(q,mode='numeric',area=false)=>ask(area?`<p class="q">${q}</p><textarea id="in" autocomplete="off" spellcheck="false"></textarea><button class="btn" id="ok">Fertig</button>`:`<p class="q">${q}</p><form id="f"><input id="in" inputmode="${mode}" autocomplete="off"><button class="btn">OK</button></form>`,()=>{const i=$('#in');i.focus();if(area)$('#ok').onclick=()=>done(i.value);else $('#f').onsubmit=e=>{e.preventDefault();done(i.value)}});
+async function flash(ok,id,txt){st.innerHTML=`<div class="fb ${ok?'y':'n'}">${txt||(ok?'Richtig':'Falsch')}</div>`;await sleep(750);return alive(id)}
+addEventListener('keydown',e=>{if($('#ov').hidden)return;if(e.key==='Escape'){close();return}if(keyFn&&keyFn(e))e.preventDefault()});
+
+function record(k,v){(S.tests[k]=S.tests[k]||[]).push({d:today(),v});save()}
+function showResult(k,v,unit){const{z,m}=zOf(k,v),p=pct(z);
+  ask(`<div class="big">${p}</div><p class="q">Perzentil – ${lab(p)}</p><p class="mute">Dein Wert: <b>${v} ${unit}</b> · Durchschnitt deiner Gruppe: ${Math.round(m*10)/10}</p><button class="btn" id="go">Schließen</button>`,()=>{$('#go').focus();$('#go').onclick=close})}
+
+/* ---------- Tests ---------- */
+async function digitSpan(back){const id=++runId,k=back?'dsb':'dsf';open(back?'Zahlenspanne rückwärts':'Zahlenspanne vorwärts');
+  if(!await intro(`Es erscheinen nacheinander Ziffern. Danach tippst du sie ${back?'<b>in umgekehrter Reihenfolge</b>':'in derselben Reihenfolge'} ein. Pro Länge gibt es zwei Versuche, und die Folgen werden immer länger.`))return;
+  let len=back?2:3,best=back?1:2;
+  while(len<=12){let pass=0;
+    for(let t=0;t<2;t++){const seq=Array.from({length:len},()=>R(0,9));
+      st.innerHTML='<div class="dig">&nbsp;</div>';await sleep(600);
+      for(const d of seq){st.innerHTML=`<div class="dig">${d}</div>`;await sleep(850);st.innerHTML='<div class="dig">&nbsp;</div>';await sleep(200);if(!alive(id))return}
+      const a=await askText(`${len} Ziffern ${back?'rückwärts':''} eingeben`);if(a===null)return;
+      const ok=a.replace(/\D/g,'')===(back?seq.slice().reverse():seq).join('');
+      if(ok){pass++;best=Math.max(best,len)}if(!await flash(ok,id))return}
+    if(!pass)break;len++}
+  record(k,best);showResult(k,best,'Ziffern')}
+
+const POS=[[8,10],[56,4],[78,24],[30,30],[64,46],[10,56],[42,64],[80,70],[24,80]];
+const cbHtml=hint=>`<div class="cb">${POS.map((p,i)=>`<button class="blk" data-i="${i}" aria-label="Block ${i+1}" style="left:${p[0]}%;top:${p[1]}%"></button>`).join('')}</div><p class="sub">${hint}</p>`;
+async function corsi(){const id=++runId;open('Corsi-Block');
+  if(!await intro('Blöcke leuchten nacheinander auf. Tippe sie danach in derselben Reihenfolge an. Die Folgen werden immer länger.'))return;
+  let len=2,best=1;
+  while(len<=9){let pass=0;
+    for(let t=0;t<2;t++){const seq=shuf([...Array(9).keys()]).slice(0,len);
+      st.innerHTML=cbHtml('Gut hinschauen …');await sleep(700);
+      for(const i of seq){const b=st.querySelectorAll('.blk')[i];b.classList.add('on');await sleep(650);b.classList.remove('on');await sleep(300);if(!alive(id))return}
+      const clicks=await ask(cbHtml(`Jetzt ${len} Blöcke antippen`),()=>{const c=[];st.querySelectorAll('.blk').forEach(b=>b.onclick=()=>{b.classList.add('on');setTimeout(()=>b.classList.remove('on'),180);c.push(+b.dataset.i);if(c.length===len)setTimeout(()=>done(c),220)})});
+      if(clicks===null)return;const ok=clicks.join()===seq.join();if(ok){pass++;best=Math.max(best,len)}if(!await flash(ok,id))return}
+    if(!pass)break;len++}
+  record('corsi',best);showResult('corsi',best,'Blöcke')}
+
+const WORDS=['Anker','Tasche','Spiegel','Wolke','Brücke','Kerze','Pinsel','Teller','Mantel','Gabel','Wiese','Trompete','Fenster','Löwe','Schraube'];
+const nrm=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+async function words(){const id=++runId;open('Wortliste');
+  if(!await intro('Du siehst 15 Wörter, jedes für eine Sekunde. Danach schreibst du alle auf, an die du dich erinnerst, egal in welcher Reihenfolge. Das Ganze läuft fünfmal mit derselben Liste. Gemessen wird, wie schnell du dazulernst.'))return;
+  let total=0;
+  for(let t=1;t<=5;t++){st.innerHTML=`<p class="q">Durchgang ${t} von 5</p>`;await sleep(1200);
+    for(const w of WORDS){st.innerHTML=`<div class="dig" style="font-size:clamp(40px,9vw,72px)">${w}</div>`;await sleep(850);st.innerHTML='<div class="dig">&nbsp;</div>';await sleep(150);if(!alive(id))return}
+    const a=await askText('Alle Wörter, an die du dich erinnerst (Leerzeichen oder Komma dazwischen):','text',true);if(a===null)return;
+    const got=new Set(nrm(a).split(/[\s,;.]+/)),n=WORDS.filter(w=>got.has(nrm(w))).length;total+=n;
+    if(!await flash(true,id,`Durchgang ${t}: ${n} von 15`))return;await sleep(400)}
+  record('words',total);showResult('words',total,'Wörter (von 75)')}
+
+async function rt(){const id=++runId;open('Reaktionszeit');
+  if(!await intro('Die Fläche wird irgendwann grün. Tippe dann so schnell wie möglich darauf oder drück die Leertaste. Wer zu früh drückt, wiederholt die Runde. Insgesamt 8 Messungen.'))return;
+  const ts=[];
+  while(ts.length<8){let t0=0,tm;
+    const r=await ask(`<div class="rt wait" id="rtb">Warte auf Grün … (${ts.length+1}/8)</div>`,()=>{const b=$('#rtb');
+      tm=setTimeout(()=>{if(!alive(id))return;b.className='rt go';b.textContent='JETZT!';t0=performance.now()},1200+Math.random()*2800);
+      const hit=()=>{if(!t0){clearTimeout(tm);done('early')}else done(performance.now()-t0)};
+      b.onpointerdown=hit;keyFn=e=>{if(e.code==='Space'){hit();return true}}});
+    keyFn=null;if(r===null)return;
+    if(r==='early'){if(!await flash(false,id,'Zu früh!'))return;continue}
+    ts.push(r);if(!await flash(true,id,Math.round(r)+' ms'))return}
+  ts.sort((a,b)=>a-b);const med=Math.round((ts[3]+ts[4])/2);record('rt',med);showResult('rt',med,'ms')}
+
+const TESTS=[
+ {k:'dsf',dom:'Kurzzeitgedächtnis',name:'Zahlenspanne vorwärts',d:'Ziffernfolgen behalten. Dauert etwa 3 Minuten.',u:'Ziffern',run:()=>digitSpan(false)},
+ {k:'dsb',dom:'Arbeitsgedächtnis',name:'Zahlenspanne rückwärts',d:'Ziffern merken und im Kopf umsortieren. Dauert etwa 3 Minuten.',u:'Ziffern',run:()=>digitSpan(true)},
+ {k:'corsi',dom:'Räumliches Gedächtnis',name:'Corsi-Block',d:'Reihenfolgen von Orten merken. Dauert etwa 3 Minuten.',u:'Blöcke',run:corsi},
+ {k:'words',dom:'Lernfähigkeit',name:'Wortliste',d:'15 Wörter in 5 Durchgängen lernen. Dauert etwa 6 Minuten.',u:'Wörter',run:words},
+ {k:'rt',dom:'Verarbeitungstempo',name:'Reaktionszeit',d:'Einfache Reaktion, Median aus 8 Messungen. Dauert etwa 1 Minute.',u:'ms',run:rt}];
+
+/* ---------- Training ---------- */
+const lvl=(k,s)=>S.train[k]?.lvl??s;
+function finishTrain(k,old,nl,s,m,msg){const o=S.train[k]||{};S.train[k]={lvl:nl,hist:[...(o.hist||[]),{d:today(),l:old,s,m}].slice(-80)};
+  const p=S.plan[today()]||[];if(!p.includes('dw'))S.plan[today()]=[...p,'dw'];save();
+  ask(`<div class="big">${s}/${m}</div><p class="q">${msg}</p><p class="mute">${nl>old?'Aufgestiegen auf Stufe '+nl+'.':nl<old?'Zurück auf Stufe '+nl+'. Das ist normal, dranbleiben.':'Bleibt bei Stufe '+nl+'.'}</p><button class="btn" id="go">Schließen</button>`,()=>{$('#go').focus();$('#go').onclick=close})}
+
+async function nback(){const id=++runId,n=lvl('nback',2);open(`Dual N-Back · ${n}-Back`);
+  if(!await intro(`Ein Feld leuchtet mit einem Buchstaben auf. Drück <b>A</b> (oder „Position“), wenn die Position dieselbe ist wie vor <b>${n}</b> Schritten. Drück <b>L</b> (oder „Buchstabe“), wenn der Buchstabe derselbe ist wie vor ${n} Schritten. Beides kann gleichzeitig zutreffen.`))return;
+  const T=20+n,L='CHKLQRST',P=[],B=[];
+  for(let i=0;i<T;i++){P[i]=i>=n&&Math.random()<.3?P[i-n]:R(0,8);B[i]=i>=n&&Math.random()<.3?B[i-n]:L[R(0,7)]}
+  st.innerHTML=`<div class="sub" id="nbc"></div><div class="grid3">${'<div></div>'.repeat(9)}</div><div class="keys"><button class="btn o" id="kp">Position (A)</button><button class="btn o" id="kl">Buchstabe (L)</button></div>`;
+  let pp,lp;const cells=st.querySelectorAll('.grid3 div');
+  const hit=w=>{if(w==='p'){pp=true;$('#kp').classList.add('hit')}else{lp=true;$('#kl').classList.add('hit')}};
+  $('#kp').onclick=()=>hit('p');$('#kl').onclick=()=>hit('l');
+  keyFn=e=>{const k=e.key.toLowerCase();if(k==='a'){hit('p');return true}if(k==='l'){hit('l');return true}};
+  let eP=0,eL=0;
+  for(let i=0;i<T;i++){pp=lp=false;$('#kp').classList.remove('hit');$('#kl').classList.remove('hit');$('#nbc').textContent=`${i+1} / ${T}`;
+    cells[P[i]].classList.add('on');cells[P[i]].textContent=B[i];await sleep(900);cells[P[i]].classList.remove('on');cells[P[i]].textContent='';await sleep(1500);
+    if(!alive(id))return;
+    if(i>=n){if(pp!==(P[i]===P[i-n]))eP++;if(lp!==(B[i]===B[i-n]))eL++}}
+  keyFn=null;const m=(T-n)*2,s=m-eP-eL,nl=eP<=3&&eL<=3?n+1:eP>5||eL>5?Math.max(1,n-1):n;
+  finishTrain('nback',n,nl,s,m,`Fehler: ${eP} bei der Position, ${eL} beim Buchstaben`)}
+
+const GEN=[
+ [1,()=>{const a=R(10,60),d=R(3,12)*(Math.random()<.4?-1:1);return[...Array(7)].map((_,i)=>a+d*i)}],
+ [2,()=>{const a=R(1,5),r=R(2,3);return[...Array(7)].map((_,i)=>a*r**i)}],
+ [3,()=>{let x=R(1,20);const d=R(1,6),k=R(1,4),o=[x];for(let i=0;i<6;i++){x+=d+k*i;o.push(x)}return o}],
+ [3,()=>{let x=R(20,40);const p=R(6,15),q=R(1,9),o=[x];for(let i=0;i<6;i++){x+=i%2?-q:p;o.push(x)}return o}],
+ [4,()=>{const a=R(1,20),b=R(30,60),d1=R(2,7),d2=-R(2,7);return[...Array(7)].map((_,i)=>i%2?b+d2*((i-1)/2):a+d1*(i/2))}],
+ [5,()=>{let x=R(1,6);const m=R(2,3),c=R(1,9),o=[x];for(let i=0;i<6;i++){x=i%2?x+c:x*m;o.push(x)}return o}],
+ [5,()=>{const o=[R(1,9),R(1,9)];while(o.length<7)o.push(o.at(-1)+o.at(-2));return o}],
+ [6,()=>{const s=R(1,6),c=R(-5,10);return[...Array(7)].map((_,i)=>(i+s)**2+c)}],
+ [7,()=>{let x=R(1,20);const k=R(1,4),r=R(2,3),o=[x];for(let i=0;i<6;i++){x+=k*r**i;o.push(x)}return o}],
+ [8,()=>{let x=R(2,6);const k=R(2,3),c=R(1,5),o=[x];for(let i=0;i<6;i++){x=x*k-c;o.push(x)}return o}],
+ [9,()=>{const s=R(0,3),c=R(-4,6);return[...Array(7)].map((_,i)=>(i+s)**3+c)}],
+ [9,()=>{const o=[R(0,3),R(1,4),R(1,5)];while(o.length<7)o.push(o.at(-1)+o.at(-2)+o.at(-3));return o}],
+ [10,()=>{const a=R(1,3),r=2,b=R(40,70),d=-R(3,8);return[...Array(7)].map((_,i)=>i%2?b+d*((i-1)/2):a*r**(i/2))}]];
+async function series(){const id=++runId,L=lvl('series',1);open(`Zahlenfolgen · Stufe ${L}`);
+  if(!await intro('8 Zahlenfolgen. Finde die Regel und gib die nächste Zahl an. Ab den höheren Stufen stecken zwei Regeln ineinander oder die Differenzen folgen selbst einem Muster.'))return;
+  let s=0;const pool=GEN.filter(g=>g[0]<=L),hard=pool.filter(g=>g[0]>=L-2);
+  for(let i=0;i<8;i++){const src=Math.random()<.7&&hard.length?hard:pool,g=src[R(0,src.length-1)],q=g[1]();
+    const a=await askText(`<span class="sub">Aufgabe ${i+1}/8</span><br><b style="font-size:clamp(22px,5vw,32px);letter-spacing:.02em">${q.slice(0,6).join(' · ')} · ?</b>`,'numeric');if(a===null)return;
+    const ok=parseInt(a.replace(/[^\d-]/g,''),10)===q[6];if(ok)s++;if(!await flash(ok,id,ok?'Richtig':'Falsch – richtig wäre '+q[6]))return}
+  finishTrain('series',L,s>=7?Math.min(10,L+1):s<=4?Math.max(1,L-1):L,s,8,'Mustererkennung')}
+
+const NAMES=['Ada','Ben','Cem','Dila','Emil','Fynn','Greta','Hanna','Ilyas','Jule'];
+const DIMS=[['größer','kleiner'],['älter','jünger'],['schneller','langsamer'],['schwerer','leichter']];
+async function rel(){const id=++runId,L=lvl('rel',1);open(`Relationales Schließen · Stufe ${L}`);
+  if(!await intro(`8 Aufgaben. Aus mehreren Aussagen musst du eine Schlussfolgerung ziehen.${L>=5?' Auf dieser Stufe verschwinden die Aussagen nach einer Lesezeit, du musst sie also im Kopf ordnen.':''} Antworten mit den Tasten J und N oder den Buttons.`))return;
+  let s=0;
+  for(let i=0;i<8;i++){const k=Math.min(10,3+L),ord=shuf(NAMES).slice(0,k),[A,O]=DIMS[R(0,3)];
+    const prem=shuf(ord.slice(0,-1).map((lo,j)=>{const hi=ord[j+1],r=Math.random();
+      return L>=4&&r<.3?`${lo} ist nicht ${A} als ${hi}.`:r<.65?`${hi} ist ${A} als ${lo}.`:`${lo} ist ${O} als ${hi}.`}));
+    let a=R(0,k-1),b=R(0,k-1);while(b===a||(k>3&&Math.abs(a-b)<2)){a=R(0,k-1);b=R(0,k-1)}
+    const useO=L>=6&&Math.random()<.5,truth=useO?a<b:a>b,qs=`Ist ${ord[a]} ${useO?O:A} als ${ord[b]}?`;
+    const list=`<ol class="prem">${prem.map(p=>`<li>${p}</li>`).join('')}</ol>`;
+    if(L>=5){st.innerHTML=`<span class="sub">Aufgabe ${i+1}/8 · einprägen</span>${list}`;await sleep(prem.length*2600);if(!alive(id))return}
+    const r=await ask(`<span class="sub">Aufgabe ${i+1}/8</span>${L>=5?'':list}<p class="q"><b>${qs}</b></p><div class="keys"><button class="btn" id="y">Ja (J)</button><button class="btn" id="n">Nein (N)</button></div>`,
+      ()=>{$('#y').onclick=()=>done(true);$('#n').onclick=()=>done(false);keyFn=e=>{const c=e.key.toLowerCase();if(c==='j'){done(true);return true}if(c==='n'){done(false);return true}}});
+    keyFn=null;if(r===null)return;const ok=r===truth;if(ok)s++;if(!await flash(ok,id))return}
+  finishTrain('rel',L,s>=7?L+1:s<=4?Math.max(1,L-1):L,s,8,'Logisches Schlussfolgern')}
+
+async function chain(){const id=++runId,L=lvl('chain',1);open(`Rechenketten · Stufe ${L}`);
+  const steps=2+L,sp=Math.max(900,2000-L*100),mx=L<4?10:L<7?20:40;
+  if(!await intro(`6 Ketten mit je ${steps} Rechenschritten. Rechne im Kopf mit, ohne Zettel. Am Ende gibst du das Ergebnis ein.`))return;
+  let s=0;
+  for(let i=0;i<6;i++){let x=R(2,9+L*2);st.innerHTML=`<span class="sub">Kette ${i+1}/6</span><div class="dig">${x}</div>`;await sleep(sp);
+    for(let j=0;j<steps;j++){const o=[];o.push(()=>{const a=R(2,mx);x+=a;return'+ '+a});if(x>3)o.push(()=>{const a=R(1,Math.min(mx,x-1));x-=a;return'− '+a});
+      if(x<60)o.push(()=>{const m=R(2,3);x*=m;return'× '+m});const dv=[2,3,4,5].filter(d=>x%d===0&&x>d);if(dv.length)o.push(()=>{const d=dv[R(0,dv.length-1)];x/=d;return'÷ '+d});
+      const t=o[R(0,o.length-1)]();st.innerHTML='<div class="dig">&nbsp;</div>';await sleep(150);st.innerHTML=`<span class="sub">Kette ${i+1}/6</span><div class="dig">${t}</div>`;await sleep(sp);if(!alive(id))return}
+    const a=await askText('Ergebnis?');if(a===null)return;const ok=parseInt(a,10)===x;if(ok)s++;if(!await flash(ok,id,ok?'Richtig':'Falsch – richtig wäre '+x))return}
+  finishTrain('chain',L,s>=5?L+1:s<=3?Math.max(1,L-1):L,s,6,'Strukturiertes Denken')}
+
+const TRAIN=[
+ {k:'nback',st:2,dom:'Arbeitsgedächtnis',name:'Dual N-Back',d:'Position und Buchstabe gleichzeitig verfolgen. Gilt als das anspruchsvollste Training für das Arbeitsgedächtnis.',lv:n=>n+'-Back',run:nback},
+ {k:'series',st:1,dom:'Mustererkennung',name:'Zahlenfolgen',d:'Regeln in Folgen finden, von einfachen Differenzen bis zu verschachtelten Mustern.',lv:l=>'Stufe '+l+'/10',run:series},
+ {k:'rel',st:1,dom:'Logisches Schlussfolgern',name:'Relationales Schließen',d:'Aus Prämissen Ordnungen bilden, mit Verneinungen und ausgeblendetem Text.',lv:l=>'Stufe '+l,run:rel},
+ {k:'chain',st:1,dom:'Strukturiertes Denken',name:'Rechenketten',d:'Zwischenergebnisse im Kopf halten und weiterverarbeiten.',lv:l=>'Stufe '+l,run:chain}];
+
+/* ---------- Plan ---------- */
+const PLAN=[
+ {id:'dw',t:'Denkwerk-Training, 15 Minuten',s:'Hakt sich automatisch ab, sobald du eine Trainingseinheit beendest.'},
+ {id:'chess',t:'Schach-Puzzles, 15 Minuten',s:'Kostenlos auf <a href="https://lichess.org/training">lichess.org/training</a>. Bei Fehlern erst selbst die Ursache finden.'},
+ {id:'puz',t:'Ein schweres Logikrätsel',s:'<a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham’s Puzzles</a>, Stufe „Tricky“ oder „Unreasonable“.'},
+ {id:'anki',t:'Anki-Wiederholung',s:'Spaced Repetition (Wiederholen in wachsenden Abständen) für dein Studium: <a href="https://apps.ankiweb.net/">apps.ankiweb.net</a>.'},
+ {id:'move',t:'30 Minuten Ausdauer oder Training',s:'Bewegung hat die stärksten Belege für bessere Denkleistung.'},
+ {id:'sleep',t:'7–9 Stunden geschlafen',s:'Im Schlaf wird Gelerntes im Gedächtnis gefestigt.'}];
+function streak(){let n=0;const d=new Date();if((S.plan[today()]||[]).length<3)d.setDate(d.getDate()-1);
+  while((S.plan[dstr(d)]||[]).length>=3){n++;d.setDate(d.getDate()-1)}return n}
+
+/* ---------- Rendering ---------- */
+function renderAll(){
+  const P=S.profile;$('#pAge').value=P.age;$('#pSex').value=P.sex;$('#pReg').value=P.region;$('#pEdu').value=P.edu;
+  const zs=[];
+  $('#ovT').innerHTML=TESTS.map(t=>{const h=S.tests[t.k]||[],l=h.at(-1);if(!l)return`<tr><td>${t.dom}</td><td>${t.name}</td><td class="n mute">–</td><td class="n mute">–</td><td><span class="sub">noch nicht gemessen</span></td><td></td></tr>`;
+    const{z,m}=zOf(t.k,l.v),p=pct(z);zs.push(z);const f=h[0].v,dv=l.v-f,better=t.k==='rt'?dv<0:dv>0;
+    return`<tr><td>${t.dom}</td><td>${t.name}</td><td class="n"><b>${l.v}</b> ${t.u}</td><td class="n">${Math.round(m*10)/10}</td><td><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="flex:1"><i style="width:${p}%"></i><b></b></div><b class="n" style="width:2.5em;text-align:right">${p}</b></div><span class="sub">${lab(p)}</span></td><td class="n">${h.length>1&&dv?`<span style="color:${better?'var(--ok)':'var(--acc)'}">${dv>0?'+':''}${dv}</span>`:'<span class="sub">–</span>'}</td></tr>`}).join('');
+  if(zs.length){const z=zs.reduce((a,b)=>a+b,0)/zs.length,p=pct(z);$('#ovP').textContent=p;
+    $('#ovTxt').innerHTML=`Gesamtwert (Perzentil, geschätzt): Du liegst etwa vor <b>${p} von 100</b> Personen deiner Vergleichsgruppe – <b>${lab(p)}</b>. Grundlage: ${zs.length} von 5 Tests.`;curveZ=z}else{$('#ovP').textContent='–';curveZ=null}
+  drawCurve();
+  $('#testCards').innerHTML=TESTS.map((t,i)=>{const l=(S.tests[t.k]||[]).at(-1);return`<div class="pan card"><div><div class="tag">${t.dom}</div><h3>${t.name}</h3><p class="sub" style="margin:6px 0 0">${t.d}</p></div><div class="row"><span class="sub">${l?'Zuletzt am '+l.d.split('-').reverse().join('.'):'Noch nicht gemacht'}</span><button class="btn" data-t="${i}">${l?'Wiederholen':'Starten'}</button></div></div>`}).join('');
+  $('#trainCards').innerHTML=TRAIN.map((t,i)=>{const h=S.train[t.k]?.hist||[],l=h.at(-1);return`<div class="pan card"><div><div class="tag">${t.dom}</div><h3>${t.name}</h3><p class="sub" style="margin:6px 0 0">${t.d}</p></div><div class="row"><span><b>${t.lv(lvl(t.k,t.st))}</b><br><span class="sub">${h.length} Einheiten${l?' · zuletzt '+l.s+'/'+l.m:''}</span></span><button class="btn" data-r="${i}">Trainieren</button></div></div>`}).join('');
+  const td=S.plan[today()]||[];
+  $('#planList').innerHTML=`<p class="sub" style="margin:10px 0 0">Heute, ${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>`+PLAN.map(p=>`<label class="chk"><input type="checkbox" data-p="${p.id}" ${td.includes(p.id)?'checked':''}><span><b>${p.t}</b><br><span class="sub">${p.s}</span></span></label>`).join('');
+  $('#streak').textContent=streak();
+  const ds=[];for(let i=27;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const c=(S.plan[dstr(d)]||[]).length;ds.push(`<span title="${dstr(d)}: ${c}/6" style="${c?`background:color-mix(in srgb,var(--acc) ${Math.round(c/6*100)}%,var(--soft))`:''}"></span>`)}
+  $('#days').innerHTML=ds.join('');
+}
+let curveZ=null;const cs=$('#cs');
+function drawCurve(){const W=cs.clientWidth,H=cs.clientHeight;if(!W)return;const px=40,top=24,bot=H-34,x=z=>px+(z+3)/6*(W-2*px),y=v=>bot-v/.4*(bot-top);
+  const pts=[];for(let z=-3;z<=3.001;z+=.05)pts.push([x(z),y(Math.exp(-z*z/2)/2.5066)]);
+  const line='M'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L');
+  let sh='';if(curveZ!==null){const zc=Math.max(-3,Math.min(3,curveZ)),sp=pts.filter(p=>p[0]<=x(zc));sh=`<path d="M${x(-3)},${bot}L${sp.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')}L${x(zc)},${bot}Z" fill="var(--acc)" opacity=".22"/><line x1="${x(zc)}" x2="${x(zc)}" y1="${top-8}" y2="${bot}" stroke="var(--acc)" stroke-width="3"/><text x="${Math.min(W-60,Math.max(60,x(zc)))}" y="${top-10}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--acc)">Du</text>`}
+  const ticks=W<520?[[-2,'2'],[0,'50'],[2,'98']]:[[-2,'2'],[-1,'16'],[0,'50'],[1,'84'],[2,'98']];
+  cs.innerHTML=`${sh}<path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><line x1="${px}" x2="${W-px}" y1="${bot}" y2="${bot}" stroke="var(--line)" stroke-width="2"/>${ticks.map(([z,l])=>`<line x1="${x(z)}" x2="${x(z)}" y1="${bot}" y2="${bot+6}" stroke="var(--mute)"/><text x="${x(z)}" y="${bot+22}" text-anchor="middle" font-size="13" fill="var(--mute)">${l}</text>`).join('')}<text x="${W-px}" y="${bot-8}" text-anchor="end" font-size="13" fill="var(--mute)">Perzentil</text>`}
+const ro=new ResizeObserver(drawCurve);ro.observe($('#curve'));
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-r]');if(!t)return;if(t.dataset.t)TESTS[+t.dataset.t].run();else TRAIN[+t.dataset.r].run()});
+document.addEventListener('change',e=>{const c=e.target;if(c.dataset.p){const d=today(),a=S.plan[d]||[];S.plan[d]=c.checked?[...new Set([...a,c.dataset.p])]:a.filter(x=>x!==c.dataset.p);save();renderAll();return}
+  if(['pAge','pSex','pReg','pEdu'].includes(c.id)){S.profile={age:Math.max(16,Math.min(95,+$('#pAge').value||22)),sex:$('#pSex').value,region:$('#pReg').value,edu:$('#pEdu').value};save();renderAll()}});
+$('#reset').onclick=e=>{const b=e.target;if(b.dataset.c){S={profile:S.profile,tests:{},train:{},plan:{}};save();b.textContent='Gelöscht';delete b.dataset.c;renderAll()}else{b.dataset.c=1;b.textContent='Wirklich löschen? Nochmal klicken'}};
+renderAll();
+}
+</script>
+</body>
+</html>
